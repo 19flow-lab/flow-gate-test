@@ -1,5 +1,6 @@
 tracker:
   team: KIT
+  repo_label: repo:api
 
 git:
   base: main

@@ -3247,6 +3247,9 @@ function parseConfig(text) {
       // GitHub reads these as a negation or a comment, so such a path would guard less than it says.
       if (Array.isArray(paths) && paths.some((path) => /^[!#]/.test(path))) problems.push(`${name}.paths must not start with ! or # when gate.mode is github`);
     }
+    const [one, two] = [gate.reviewers, gate.two_person.reviewers].map((team) => String(team).toLowerCase());
+    // GitHub refuses the ruleset: "Required reviewers must be unique".
+    if (one && one === two) problems.push("gate.two_person.reviewers must be another team than gate.reviewers when gate.mode is github; the same people can be in both");
   }
   if (config.deploy === "auto-low-risk") {
     // With agent the loop can merge under a person's login, so GitHub can't tell the two apart.
