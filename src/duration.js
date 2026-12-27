@@ -27,3 +27,4 @@ export function formatDuration(seconds) {
 }
 
 export const HOUR = 3600;
+export const MINUTE = 60;
