@@ -47,6 +47,21 @@ test("answers 400 for a shortest of text that is not a duration", async (t) => {
   assert.deepEqual(await get(base, "/shortest?d=x"), [400, 'Not a duration: "x"']);
 });
 
+test("answers the longest of the durations", async (t) => {
+  const base = await start(t);
+  assert.deepEqual(await get(base, "/longest?d=45s&d=1h"), [200, "Longest: 1h"]);
+});
+
+test("answers the longest of no durations as zero", async (t) => {
+  const base = await start(t);
+  assert.deepEqual(await get(base, "/longest"), [200, "Longest: 0s"]);
+});
+
+test("answers 400 for a longest of text that is not a duration", async (t) => {
+  const base = await start(t);
+  assert.deepEqual(await get(base, "/longest?d=x"), [400, 'Not a duration: "x"']);
+});
+
 test("totals the durations given as duration", async (t) => {
   const base = await start(t);
   assert.deepEqual(await get(base, "/total?duration=1h&duration=30m"), [200, "Total: 1h 30m"]);
