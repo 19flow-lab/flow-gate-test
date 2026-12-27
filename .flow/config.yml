@@ -26,5 +26,7 @@ gate:
     labels: [Payments]
     paths: [src/payments/]
 
+deploy: auto-low-risk
+
 loop:
   max_issues: 1
