@@ -9,7 +9,9 @@ export function createServer(root) {
     if (url.pathname === "/health") return response.end(JSON.stringify({ root, pid: process.pid }));
     if (!["/total", "/shortest", "/format"].includes(url.pathname)) return response.writeHead(404).end("Not found");
     try {
-      if (url.pathname === "/total") return response.end(describeTotal(url.searchParams.getAll("d")));
+      if (url.pathname === "/total") {
+        return response.end(describeTotal([...url.searchParams.getAll("d"), ...url.searchParams.getAll("duration")]));
+      }
       if (url.pathname === "/shortest") {
         return response.end(`Shortest: ${formatDuration(shortestDuration(url.searchParams.getAll("d")))}`);
       }
