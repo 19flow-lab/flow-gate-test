@@ -20,7 +20,7 @@ gate:
   reviewers: flow-reviewers
   paths: [migrations/]
   two_person:
-    reviewers: flow-reviewers
+    reviewers: flow-two-person
     labels: [Payments]
     paths: [src/payments/]
 
