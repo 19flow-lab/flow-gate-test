@@ -16,6 +16,12 @@ export function shortestDuration(texts) {
   return texts.reduce((shortest, text) => Math.min(shortest, parseDuration(text)), Infinity);
 }
 
+/** Average seconds of a list of durations, rounded down, 0 for an empty one. Throws as sumDurations does. */
+export function averageDuration(texts) {
+  if (texts.length === 0) return 0;
+  return Math.floor(sumDurations(texts) / texts.length);
+}
+
 /** How many durations a list holds. Throws as sumDurations does. */
 export function countDurations(texts) {
   texts.forEach((text) => parseDuration(text));

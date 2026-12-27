@@ -92,3 +92,19 @@ test("answers 400 for a count of text that is not a duration", async (t) => {
   const base = await start(t);
   assert.deepEqual(await get(base, "/count?d=x"), [400, 'Not a duration: "x"']);
 });
+
+test("answers the average of the durations, rounded down", async (t) => {
+  const base = await start(t);
+  assert.deepEqual(await get(base, "/average?d=1h&d=30m"), [200, "Average: 45m"]);
+  assert.deepEqual(await get(base, "/average?d=1s&d=2s"), [200, "Average: 1s"]);
+});
+
+test("answers the average of no durations as zero", async (t) => {
+  const base = await start(t);
+  assert.deepEqual(await get(base, "/average"), [200, "Average: 0s"]);
+});
+
+test("answers 400 for an average of text that is not a duration", async (t) => {
+  const base = await start(t);
+  assert.deepEqual(await get(base, "/average?d=x"), [400, 'Not a duration: "x"']);
+});
