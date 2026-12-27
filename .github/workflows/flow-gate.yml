@@ -1,0 +1,34 @@
+# The gate check of `gate.mode: github` (19flow kit), installed as .github/workflows/flow-gate.yml with its script
+# as .github/flow/flow-gate.mjs. It reports through the commit status flow-gate, which the ruleset requires.
+name: Flow gate
+
+on:
+  # Both run with the default branch's script; a pull request cannot change what judges it.
+  pull_request_target:
+    types: [opened, synchronize, reopened, edited, ready_for_review]
+  pull_request_review:
+    types: [submitted, dismissed]
+
+permissions:
+  contents: read
+  pull-requests: read
+  statuses: write
+
+# One run at a time for each pull request, so that an older one can't write last.
+concurrency:
+  group: flow-gate-${{ github.event.pull_request.number }}
+  cancel-in-progress: false
+
+jobs:
+  evaluate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+      - run: node .github/flow/flow-gate.mjs
+        env:
+          LINEAR_API_KEY: ${{ secrets.LINEAR_API_KEY }}
+          GITHUB_TOKEN: ${{ github.token }}

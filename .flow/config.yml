@@ -1,0 +1,28 @@
+tracker:
+  team: KIT
+
+git:
+  base: main
+
+commands:
+  check: npm test
+  qa_up: node scripts/qa-up.mjs
+  qa: node scripts/qa.mjs
+  qa_down: node scripts/qa-down.mjs
+
+models:
+  plan: opus
+  implement: sonnet
+  review: opus
+
+gate:
+  mode: github
+  reviewers: flow-reviewers
+  paths: [migrations/]
+  two_person:
+    reviewers: flow-reviewers
+    labels: [Payments]
+    paths: [src/payments/]
+
+loop:
+  max_issues: 1
