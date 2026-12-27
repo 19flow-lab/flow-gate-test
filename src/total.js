@@ -16,6 +16,12 @@ export function shortestDuration(texts) {
   return texts.reduce((shortest, text) => Math.min(shortest, parseDuration(text)), Infinity);
 }
 
+/** How many durations a list holds. Throws as sumDurations does. */
+export function countDurations(texts) {
+  texts.forEach((text) => parseDuration(text));
+  return texts.length;
+}
+
 /** The total of a list of durations as text, such as "Total: 1h 30m". Throws as sumDurations does. */
 export function describeTotal(texts) {
   return `Total: ${formatDuration(sumDurations(texts))}`;
