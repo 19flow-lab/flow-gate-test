@@ -27,3 +27,5 @@ export function formatDuration(seconds) {
 }
 
 export const MINUTE = 60;
+
+export const DAY = 86400;
