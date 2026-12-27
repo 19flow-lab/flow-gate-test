@@ -25,3 +25,5 @@ export function formatDuration(seconds) {
   }
   return parts.join(" ") || "0s";
 }
+
+export const MINUTE = 60;
