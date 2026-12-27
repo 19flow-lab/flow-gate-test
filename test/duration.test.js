@@ -24,6 +24,7 @@ test("formats hours, minutes and seconds, leaving out zero parts", () => {
   assert.equal(formatDuration(5400), "1h 30m");
   assert.equal(formatDuration(45), "45s");
   assert.equal(formatDuration(3661), "1h 1m 1s");
+  assert.equal(formatDuration(90000), "25h");
   assert.equal(formatDuration(0), "0s");
 });
 
