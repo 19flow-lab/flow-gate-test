@@ -1,0 +1,67 @@
+# The deploy workflow (19flow kit), installed as .github/workflows/flow-deploy.yml with its script as
+# .github/flow/flow-deploy.mjs. It runs commands.deploy of .flow/config.yml: by itself after a merge that needed no
+# approval, with `deploy: auto-low-risk`, and whenever a person starts it.
+name: Flow deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+  statuses: read
+  pull-requests: read
+  deployments: write
+
+jobs:
+  # Apart and without a lock, so that waiting for CI holds up no deploy.
+  ci:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    outputs:
+      go: ${{ steps.ci.outputs.go }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - id: ci
+        run: node .github/flow/flow-deploy.mjs ci
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+
+  deploy:
+    needs: ci
+    if: needs.ci.outputs.go == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    # One deploy at a time. Without `queue: max` GitHub cancels a waiting run when another arrives, which
+    # could drop a person's deploy or the later commit.
+    concurrency:
+      group: flow-deploy
+      cancel-in-progress: false
+      queue: max
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      # Judges here, inside the lock: what is live may have changed while waiting.
+      - id: start
+        run: node .github/flow/flow-deploy.mjs start
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+      - id: run
+        if: steps.start.outputs.deploy == 'true'
+        run: bash -eo pipefail -c "$FLOW_DEPLOY_COMMAND"
+        env:
+          FLOW_DEPLOY_COMMAND: ${{ steps.start.outputs.command }}
+          # The deploy's secrets, one line each, by name: NAME: ${{ secrets.NAME }}
+      - if: always() && steps.start.outputs.deployment
+        run: node .github/flow/flow-deploy.mjs finish
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          FLOW_DEPLOYMENT_ID: ${{ steps.start.outputs.deployment }}
+          FLOW_DEPLOY_OUTCOME: ${{ steps.run.outcome }}
