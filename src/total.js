@@ -5,6 +5,11 @@ export function sumDurations(texts) {
   return texts.reduce((seconds, text) => seconds + parseDuration(text), 0);
 }
 
+/** Seconds of the longest duration in a list, 0 for an empty one. Throws as sumDurations does. */
+export function longestDuration(texts) {
+  return texts.reduce((longest, text) => Math.max(longest, parseDuration(text)), 0);
+}
+
 /** The total of a list of durations as text, such as "Total: 1h 30m". Throws as sumDurations does. */
 export function describeTotal(texts) {
   return `Total: ${formatDuration(sumDurations(texts))}`;
