@@ -31,3 +31,18 @@ test("answers 400 for anything but a whole number of seconds from zero up", asyn
   assert.deepEqual(await get(base, "/format?s=1e3"), [400, 'Not a whole number of seconds: "1e3"']);
   assert.deepEqual(await get(base, "/format?s=9007199254740993"), [400, 'Not a whole number of seconds: "9007199254740993"']);
 });
+
+test("answers the shortest of the durations", async (t) => {
+  const base = await start(t);
+  assert.deepEqual(await get(base, "/shortest?d=1h&d=30m"), [200, "Shortest: 30m"]);
+});
+
+test("answers the shortest of no durations as zero", async (t) => {
+  const base = await start(t);
+  assert.deepEqual(await get(base, "/shortest"), [200, "Shortest: 0s"]);
+});
+
+test("answers 400 for a shortest of text that is not a duration", async (t) => {
+  const base = await start(t);
+  assert.deepEqual(await get(base, "/shortest?d=x"), [400, 'Not a duration: "x"']);
+});
