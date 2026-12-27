@@ -11,8 +11,8 @@ export function createServer(root) {
     try {
       if (url.pathname === "/total") return response.end(describeTotal(url.searchParams.getAll("d")));
       const s = url.searchParams.get("s");
-      // Number alone would read "" as 0 and accept "1e3"; anything but digits goes on as text, to be quoted.
-      response.end(formatDuration(/^\d+$/.test(s) ? Number(s) : s));
+      // Number alone would read "" as 0, accept "1e3" and round huge input; the rest goes on as text, to be quoted.
+      response.end(formatDuration(/^\d+$/.test(s) && Number.isSafeInteger(Number(s)) ? Number(s) : s));
     } catch (error) {
       if (!(error instanceof TypeError)) throw error;
       response.writeHead(400).end(error.message);

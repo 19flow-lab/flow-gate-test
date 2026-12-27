@@ -29,4 +29,5 @@ test("answers 400 for anything but a whole number of seconds from zero up", asyn
   assert.deepEqual(await get(base, "/format?s=1.5"), [400, 'Not a whole number of seconds: "1.5"']);
   assert.deepEqual(await get(base, "/format?s=abc"), [400, 'Not a whole number of seconds: "abc"']);
   assert.deepEqual(await get(base, "/format?s=1e3"), [400, 'Not a whole number of seconds: "1e3"']);
+  assert.deepEqual(await get(base, "/format?s=9007199254740993"), [400, 'Not a whole number of seconds: "9007199254740993"']);
 });
