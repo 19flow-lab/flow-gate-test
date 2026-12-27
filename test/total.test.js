@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { describeTotal, longestDuration, shortestDuration, sumDurations } from "../src/total.js";
+import { countDurations, describeTotal, longestDuration, shortestDuration, sumDurations } from "../src/total.js";
 
 test("adds up several, one and no durations in seconds", () => {
   assert.equal(sumDurations(["1h 30m", "45s"]), 5445);
@@ -43,4 +43,15 @@ test("describes the total as text, the empty list included", () => {
 
 test("describeTotal passes on the error for text that is not a duration", () => {
   assert.throws(() => describeTotal(["1h", "soon"]), { name: "TypeError", message: 'Not a duration: "soon"' });
+});
+
+test("counts the durations, equal and zero ones included, 0 for none", () => {
+  assert.equal(countDurations(["1h", "30m"]), 2);
+  assert.equal(countDurations(["1h", "1h"]), 2);
+  assert.equal(countDurations(["0s"]), 1);
+  assert.equal(countDurations([]), 0);
+});
+
+test("countDurations passes on the error for text that is not a duration", () => {
+  assert.throws(() => countDurations(["1h", "soon"]), { name: "TypeError", message: 'Not a duration: "soon"' });
 });
