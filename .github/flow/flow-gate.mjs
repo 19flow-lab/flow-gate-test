@@ -3383,7 +3383,8 @@ function linkedIssues({ team, title = "", branch = "", body = "" }) {
 }
 
 /** Compared without case, as the risk labels are. */
-const hasMultiRepoLabel = (names = [], { multi_repo }) => names.some((name) => name.toLowerCase() === multi_repo.toLowerCase());
+const hasLabel = (names, wanted) => names.some((name) => name.toLowerCase() === wanted.toLowerCase());
+const hasMultiRepoLabel = (names = [], { multi_repo }) => hasLabel(names, multi_repo);
 
 /**
  * What both modes judge of the linked tickets. A sub-issue of a `multi-repo` parent is a change of its own, so
@@ -3447,7 +3448,64 @@ function approvalsNeeded({ issues, paths, config }) {
   const count = Math.max(0, ...asks.map((a) => a.count));
   return { count, reasons: [...new Set(asks.filter((a) => a.count === count).map((a) => a.reason))] };
 }
-return { ALWAYS_GUARDED, DOC_PATH, globToRegExp, linkedIssues, hasMultiRepoLabel, judgedTickets, closesParent, approvalsNeeded };
+return { ALWAYS_GUARDED, DOC_PATH, globToRegExp, linkedIssues, hasLabel, hasMultiRepoLabel, judgedTickets, closesParent, approvalsNeeded };
+})();
+
+// ---- lib/blockers.mjs ----
+const module_blockers = (() => {
+// The order of the work, which both gate modes keep: a pull request waits until whatever blocks its tickets is
+// settled, that is in `done` or `canceled` and without `needs_deploy`. An approval does not change that.
+
+const { hasLabel, hasMultiRepoLabel } = module_gate_rules;
+
+/** Every unsettled ticket that blocks the work of the pull request whose tickets are `issues`, and why. */
+async function waitsFor({ issues, tracker, getBlockers }) {
+  const { states, labels } = tracker;
+  const closed = (state) => state === states.done || state === states.canceled;
+  const needsDeploy = (names) => hasLabel(names, labels.needs_deploy);
+
+  // A multi-repo parent is not a spec: its blockers and its sub-issues are not this pull request's.
+  const tied = issues.filter((issue) => !hasMultiRepoLabel(issue.labels, labels));
+  const open = tied.flatMap((issue) => (issue.subIssues ?? []).filter((sub) => !closed(sub.state)));
+  /** The tickets whose work is in the pull request: an open one of them that blocks another does not count. */
+  const inside = [...new Set([...tied, ...open].map(({ id }) => id))];
+
+  const blockers = await Promise.all(
+    inside.map(async (id) => {
+      try {
+        return { blocks: id, found: await getBlockers(id) };
+      } catch (err) {
+        throw new Error(`can't read the blockers of ${id}: ${err.message}`);
+      }
+    }),
+  );
+  const waits = new Map();
+  for (const { blocks, found } of blockers) {
+    for (const blocker of found) {
+      // A closed ticket's work is in no open pull request, so naming it in the text does not make it part of this one.
+      if (closed(blocker.state) ? !needsDeploy(blocker.labels) : inside.includes(blocker.id)) continue;
+      const why = closed(blocker.state) ? "not deployed" : "not finished";
+      if (!waits.has(blocker.id)) waits.set(blocker.id, { id: blocker.id, blocks: [], why });
+      waits.get(blocker.id).blocks.push(blocks);
+    }
+  }
+  return [...waits.values()];
+}
+
+/** A line for each, for the gate check's text and for what flow-merge says. */
+const waitLines = (waits, { labels }) =>
+  waits.map(({ id, blocks, why }) => {
+    const label = why === "not deployed" ? `: it is still labelled ${labels.needs_deploy}` : "";
+    return `waits for ${id}, which blocks ${blocks.join(", ")} and is ${why}${label}`;
+  });
+
+/** The short one for a status, which is cut to what GitHub takes: it names the first and says what to do then. */
+function waitSummary(waits, workflow) {
+  const [{ id, why }] = waits;
+  const more = waits.length - 1;
+  return `waits for ${id}, ${why} yet${more ? `, and ${more} more` : ""}; re-run ${workflow} once ${more ? "they are settled" : "it is"}`;
+}
+return { waitsFor, waitLines, waitSummary };
 })();
 
 // ---- lib/linear-read.mjs ----
@@ -3455,6 +3513,11 @@ const module_linear_read = (() => {
 // The part of the Linear client that only reads. The gate check's script holds this and no mutation.
 
 const URL = "https://api.linear.app/graphql";
+
+// In an issue's inverse relations the other ticket is the source: the one that blocks.
+const BLOCKERS = `query($id: String!, $after: String) { issue(id: $id) { inverseRelations(first: 50, after: $after) {
+  nodes { type issue { identifier state { name } labels(first: 50) { nodes { name } pageInfo { hasNextPage } } } }
+  pageInfo { hasNextPage endCursor } } } }`;
 
 function createLinearReader({ apiKey, fetch = globalThis.fetch }) {
   if (!apiKey) throw new Error("LINEAR_API_KEY is not set");
@@ -3479,7 +3542,7 @@ function createLinearReader({ apiKey, fetch = globalThis.fetch }) {
     const names = ({ nodes }) => nodes.map((l) => l.name);
     const { parent, labels, children } = await issue(
       id,
-      "parent { identifier labels(first: 100) { nodes { name } pageInfo { hasNextPage } } } labels(first: 100) { nodes { name } } children(first: 50) { nodes { identifier labels(first: 50) { nodes { name } } } pageInfo { hasNextPage } }",
+      "parent { identifier labels(first: 100) { nodes { name } pageInfo { hasNextPage } } } labels(first: 100) { nodes { name } } children(first: 50) { nodes { identifier state { name } labels(first: 50) { nodes { name } } } pageInfo { hasNextPage } }",
     );
     if (children.pageInfo.hasNextPage) throw new Error(`Linear: ${id} has more sub-issues than one page holds`);
     // The parent's labels may hold the pull request: none of them may be missed.
@@ -3490,10 +3553,33 @@ function createLinearReader({ apiKey, fetch = globalThis.fetch }) {
       parentLabels: parent ? names(parent.labels) : [],
       parent: parent?.identifier ?? null,
       labels: names(labels),
-      subIssues: children.nodes.map((child) => ({ id: child.identifier, labels: names(child.labels) })),
+      subIssues: children.nodes.map((child) => {
+        // Whether the sub-issue is still open decides whose blockers hold the pull request.
+        if (!child.state?.name) throw new Error(`Linear: can't read the state of ${child.identifier}`);
+        return { id: child.identifier, state: child.state.name, labels: names(child.labels) };
+      }),
     };
   }
-  return { query, issue, getLabels };
+  /** Every ticket that blocks this one. Throws rather than return a shortened list. */
+  async function getBlockers(id) {
+    const unreadable = () => new Error(`Linear: ${id}: can't read all of what blocks it`);
+    const found = [];
+    let after = null;
+    do {
+      const data = await query(BLOCKERS, { id, after });
+      if (!data.issue) throw new Error(`Linear: no issue ${id}`);
+      const { nodes, pageInfo } = data.issue.inverseRelations ?? {};
+      if (!nodes || typeof pageInfo?.hasNextPage !== "boolean" || (pageInfo.hasNextPage && !pageInfo.endCursor)) throw unreadable();
+      // The other types of relation come in the same list.
+      for (const { issue: blocker } of nodes.filter((node) => node.type === "blocks")) {
+        if (!blocker?.state?.name || !blocker.labels?.nodes || blocker.labels.pageInfo?.hasNextPage !== false) throw unreadable();
+        found.push({ id: blocker.identifier, state: blocker.state.name, labels: blocker.labels.nodes.map((l) => l.name) });
+      }
+      after = pageInfo.hasNextPage ? pageInfo.endCursor : null;
+    } while (after);
+    return found;
+  }
+  return { query, issue, getLabels, getBlockers };
 }
 return { createLinearReader };
 })();
@@ -3503,8 +3589,9 @@ const module_gate_check = (() => {
 // The gate check of `gate.mode: github`, run by GitHub Actions on pull requests and their reviews. It writes the
 // commit status the ruleset requires. scripts/build-gate-check.mjs joins it and what it imports into one file.
 
+const { waitLines, waitsFor, waitSummary } = module_blockers;
 const { CONFIG_PATH, parseConfig } = module_config;
-const { NO_APPROVAL, STATUS } = module_gate_names;
+const { NO_APPROVAL, STATUS, WORKFLOW } = module_gate_names;
 const { approvalsNeeded, linkedIssues } = module_gate_rules;
 const { createLinearReader } = module_linear_read;
 const { redactor } = module_redact;
@@ -3569,7 +3656,7 @@ async function approvers(github, pull) {
   return found;
 }
 
-async function judge({ github, getLabels, config, pull }) {
+async function judge({ github, linear, config, pull }) {
   const listed = await github.all(`pulls/${pull.number}/files`);
   if (listed.length < pull.changed_files) {
     throw new Error(`GitHub listed ${listed.length} of the ${pull.changed_files} files of #${pull.number}`);
@@ -3579,36 +3666,51 @@ async function judge({ github, getLabels, config, pull }) {
   const issues = await Promise.all(
     ids.map(async (id) => {
       try {
-        return { id, ...(await getLabels(id)) };
+        return { id, ...(await linear.getLabels(id)) };
       } catch (err) {
         throw new Error(`can't read ${id}: ${err.message}`);
       }
     }),
   );
+  const waits = await waitsFor({ issues, tracker: config.tracker, getBlockers: linear.getBlockers });
   const { count, reasons } = approvalsNeeded({ issues, paths, config });
   const approved = count > 0 ? await approvers(github, pull) : [];
-  return { number: pull.number, count, reasons, approved, missing: Math.max(0, count - approved.length) };
+  return { number: pull.number, waits, count, reasons, approved, missing: Math.max(0, count - approved.length) };
 }
 
 const approvals = (count) => `approval${count === 1 ? "" : "s"}`;
 
 /** The status and the text for the log and the run's summary. */
-function report(verdicts, head) {
-  const strictest = [...verdicts].sort((a, b) => b.missing - a.missing || b.count - a.count || a.number - b.number)[0];
-  const { number, count, reasons, missing } = strictest;
-  const state = missing > 0 ? "failure" : "success";
+function report(verdicts, head, tracker) {
+  // A blocker is stricter than any number of approvals: none of them settles it.
+  const strictest = [...verdicts].sort(
+    (a, b) => Number(b.waits.length > 0) - Number(a.waits.length > 0) || b.missing - a.missing || b.count - a.count || a.number - b.number,
+  )[0];
+  const { number, waits, count, reasons, missing } = strictest;
+  const state = waits.length > 0 || missing > 0 ? "failure" : "success";
   let description;
-  if (missing > 0) description = `${missing} of ${count} ${approvals(count)} missing: ${reasons.join("; ")}`;
+  // The blocker and what to do come first: a long description is cut.
+  const prefix = verdicts.length > 1 ? `#${number}: ` : "";
+  if (waits.length > 0) {
+    description = waitSummary(waits, WORKFLOW);
+    const also = missing > 0 ? `; ${missing} of ${count} ${approvals(count)} missing` : "";
+    if (prefix.length + description.length + also.length <= 140) description += also;
+  } else if (missing > 0) description = `${missing} of ${count} ${approvals(count)} missing: ${reasons.join("; ")}`;
   else description = `${count === 0 ? NO_APPROVAL : `${count} of ${count} ${approvals(count)} given`}; ${PATHS_NOTE}`;
-  if (verdicts.length > 1) description = `#${number}: ${description}`;
+  description = prefix + description;
   const lines = verdicts.flatMap((v) => [
     `#${v.number}: ${v.count === 0 ? NO_APPROVAL : `needs ${v.count} ${approvals(v.count)}, ${v.missing} missing`}`,
     ...v.reasons.map((reason) => `- ${reason}`),
     ...(v.count > 0 ? [`- approved by: ${v.approved.join(", ") || "nobody"}`] : []),
+    ...waitLines(v.waits, tracker).map((line) => `- ${line}`),
   ]);
+  const rerun = verdicts.some((v) => v.waits.length > 0)
+    ? [`GitHub doesn't hear of a change in Linear: once the blockers are settled, re-run the pull request's last \`${WORKFLOW}\` run. Approvals don't replace that.`]
+    : [];
   const text = [
     `${STATUS}: ${state} for ${head}`,
     ...lines,
+    ...rerun,
     `Guarded paths are not judged here: ${PATHS_NOTE}, which asks for the team approvals itself.`,
     "Only approvals of this commit count, from people with write access other than the author.",
   ].join("\n");
@@ -3644,7 +3746,7 @@ async function gateCheck({ env, event, fetch = globalThis.fetch, configText }) {
 
   const failedToWrite = (failure) => say(`${STATUS}: could not write the status: ${failure.message}`);
   // Before judging: a job that dies from here on leaves no earlier success behind.
-  const pending = () => write("pending", "judging the approvals").catch(failedToWrite);
+  const pending = () => write("pending", "judging the pull request").catch(failedToWrite);
 
   try {
     // First, so that the script says so even when run bare.
@@ -3668,10 +3770,10 @@ async function gateCheck({ env, event, fetch = globalThis.fetch, configText }) {
     }
     // A closed one shares its head with an open one.
     if (pull.state !== "open") await pending();
-    const { getLabels } = createLinearReader({ apiKey: env.LINEAR_API_KEY, fetch });
+    const linear = createLinearReader({ apiKey: env.LINEAR_API_KEY, fetch });
     const verdicts = [];
-    for (const each of open) verdicts.push(await judge({ github, getLabels, config, pull: each }));
-    const { state, description, text } = report(verdicts, head);
+    for (const each of open) verdicts.push(await judge({ github, linear, config, pull: each }));
+    const { state, description, text } = report(verdicts, head, config.tracker);
     await write(state, description);
     say(text);
     return { state, code: 0 };
