@@ -10,8 +10,7 @@ export function createServer(root) {
     if (!["/sum", "/shortest", "/longest", "/count", "/average", "/format"].includes(url.pathname)) return response.writeHead(404).end("Not found");
     try {
       if (url.pathname === "/sum") {
-        // `duration` is still read beside `d`: the deployed client sends it.
-        return response.end(describeTotal([...url.searchParams.getAll("d"), ...url.searchParams.getAll("duration")]));
+        return response.end(describeTotal(url.searchParams.getAll("d")));
       }
       if (url.pathname === "/shortest") {
         return response.end(`Shortest: ${formatDuration(shortestDuration(url.searchParams.getAll("d")))}`);
