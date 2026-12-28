@@ -43,6 +43,9 @@ jobs:
       group: flow-deploy
       cancel-in-progress: false
       queue: max
+    outputs:
+      live: ${{ steps.finish.outputs.live }}
+      labels: ${{ steps.start.outputs.labels }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -59,9 +62,31 @@ jobs:
         env:
           FLOW_DEPLOY_COMMAND: ${{ steps.start.outputs.command }}
           # The deploy's secrets, one line each, by name: NAME: ${{ secrets.NAME }}
-      - if: always() && steps.start.outputs.deployment
+      - id: finish
+        if: always() && steps.start.outputs.deployment
         run: node .github/flow/flow-deploy.mjs finish
         env:
           GITHUB_TOKEN: ${{ github.token }}
           FLOW_DEPLOYMENT_ID: ${{ steps.start.outputs.deployment }}
           FLOW_DEPLOY_OUTCOME: ${{ steps.run.outcome }}
+
+  # Takes `needs_deploy` off the tickets that are now live. A job of its own: the deploy command runs on the runner
+  # of `deploy`, and could change what a later step there runs with the Linear key.
+  labels:
+    needs: deploy
+    if: needs.deploy.outputs.live == 'true' && needs.deploy.outputs.labels == 'true'
+    continue-on-error: true
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - run: node .github/flow/flow-deploy.mjs labels
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          LINEAR_API_KEY: ${{ secrets.LINEAR_API_KEY }}
