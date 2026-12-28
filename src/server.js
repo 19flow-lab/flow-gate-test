@@ -7,9 +7,9 @@ export function createServer(root) {
   return http.createServer((request, response) => {
     const url = new URL(request.url, "http://127.0.0.1");
     if (url.pathname === "/health") return response.end(JSON.stringify({ root, pid: process.pid }));
-    if (!["/total", "/shortest", "/longest", "/count", "/average", "/format"].includes(url.pathname)) return response.writeHead(404).end("Not found");
+    if (!["/sum", "/total", "/shortest", "/longest", "/count", "/average", "/format"].includes(url.pathname)) return response.writeHead(404).end("Not found");
     try {
-      if (url.pathname === "/total") {
+      if (url.pathname === "/sum" || url.pathname === "/total") {
         return response.end(describeTotal(url.searchParams.getAll("duration")));
       }
       if (url.pathname === "/shortest") {

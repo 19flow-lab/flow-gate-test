@@ -78,6 +78,26 @@ test("answers 400 for a total of text that is not a duration", async (t) => {
   assert.deepEqual(await get(base, "/total?duration=x"), [400, 'Not a duration: "x"']);
 });
 
+test("totals the durations on /sum", async (t) => {
+  const base = await start(t);
+  assert.deepEqual(await get(base, "/sum?duration=1h&duration=30m"), [200, "Total: 1h 30m"]);
+});
+
+test("answers a sum of no durations as zero", async (t) => {
+  const base = await start(t);
+  assert.deepEqual(await get(base, "/sum"), [200, "Total: 0s"]);
+});
+
+test("ignores d beside duration on a sum", async (t) => {
+  const base = await start(t);
+  assert.deepEqual(await get(base, "/sum?duration=30m&d=1h"), [200, "Total: 30m"]);
+});
+
+test("answers 400 for a sum of text that is not a duration", async (t) => {
+  const base = await start(t);
+  assert.deepEqual(await get(base, "/sum?duration=x"), [400, 'Not a duration: "x"']);
+});
+
 test("answers how many durations are given", async (t) => {
   const base = await start(t);
   assert.deepEqual(await get(base, "/count?d=1h&d=30m"), [200, "Count: 2"]);
