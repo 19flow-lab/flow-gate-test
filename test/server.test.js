@@ -118,3 +118,11 @@ test("answers 400 for an average of text that is not a duration", async (t) => {
   const base = await start(t);
   assert.deepEqual(await get(base, "/average?d=x"), [400, 'Not a duration: "x"']);
 });
+
+test("answers 404 for a target that is not a URL, and keeps serving", { timeout: 5000 }, async (t) => {
+  const base = await start(t);
+  assert.deepEqual(await get(base, "//"), [404, "Not found"]);
+  assert.deepEqual(await get(base, "//?d=1h"), [404, "Not found"]);
+  assert.deepEqual(await get(base, "//:80"), [404, "Not found"]);
+  assert.deepEqual(await get(base, "/sum?d=1h"), [200, "Total: 1h"]);
+});
