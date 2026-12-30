@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { averageDuration, countDurations, describeTotal, longestDuration, shortestDuration, sumDurations } from "../src/total.js";
+import { averageDuration, countDurations, describeTotal, durationRange, longestDuration, shortestDuration, sumDurations } from "../src/total.js";
 
 test("adds up several, one and no durations in seconds", () => {
   assert.equal(sumDurations(["1h 30m", "45s"]), 5445);
@@ -64,4 +64,19 @@ test("averages the durations in seconds, rounded down, 0 for none", () => {
 
 test("averageDuration passes on the error for text that is not a duration", () => {
   assert.throws(() => averageDuration(["1h", "soon"]), { name: "TypeError", message: 'Not a duration: "soon"' });
+});
+
+test("finds the longest duration minus the shortest in seconds, 0 for one or none", () => {
+  assert.equal(durationRange(["2h", "30m"]), 5400);
+  assert.equal(durationRange(["30m", "2h"]), 5400);
+  assert.equal(durationRange(["1h"]), 0);
+  assert.equal(durationRange([]), 0);
+});
+
+test("counts a zero duration as the shortest of a range", () => {
+  assert.equal(durationRange(["0s", "1h"]), 3600);
+});
+
+test("durationRange passes on the error for text that is not a duration", () => {
+  assert.throws(() => durationRange(["1h", "soon"]), { name: "TypeError", message: 'Not a duration: "soon"' });
 });

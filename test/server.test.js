@@ -119,6 +119,24 @@ test("answers 400 for an average of text that is not a duration", async (t) => {
   assert.deepEqual(await get(base, "/average?d=x"), [400, 'Not a duration: "x"']);
 });
 
+test("answers the longest duration minus the shortest, in either order", async (t) => {
+  const base = await start(t);
+  assert.deepEqual(await get(base, "/range?d=2h&d=30m"), [200, "Range: 1h 30m"]);
+  assert.deepEqual(await get(base, "/range?d=30m&d=2h"), [200, "Range: 1h 30m"]);
+});
+
+test("answers the range of one duration or none as zero", async (t) => {
+  const base = await start(t);
+  assert.deepEqual(await get(base, "/range?d=1h"), [200, "Range: 0s"]);
+  assert.deepEqual(await get(base, "/range"), [200, "Range: 0s"]);
+});
+
+test("answers 400 for a range of text that is not a duration", async (t) => {
+  const base = await start(t);
+  assert.deepEqual(await get(base, "/range?d=x"), [400, 'Not a duration: "x"']);
+  assert.deepEqual(await get(base, "/range?d=1h&d=x"), [400, 'Not a duration: "x"']);
+});
+
 test("answers 404 for a target that is not a URL, and keeps serving", { timeout: 5000 }, async (t) => {
   const base = await start(t);
   assert.deepEqual(await get(base, "//"), [404, "Not found"]);

@@ -22,6 +22,11 @@ export function averageDuration(texts) {
   return Math.floor(sumDurations(texts) / texts.length);
 }
 
+/** Seconds between the longest and shortest duration in a list, 0 for an empty one. Throws as sumDurations does. */
+export function durationRange(texts) {
+  return longestDuration(texts) - shortestDuration(texts);
+}
+
 /** How many durations a list holds. Throws as sumDurations does. */
 export function countDurations(texts) {
   texts.forEach((text) => parseDuration(text));
