@@ -5,6 +5,8 @@ import { averageDuration, countDurations, describeTotal, longestDuration, shorte
 /** `root` is the checkout the server runs from, so a caller can tell whose code answers. */
 export function createServer(root) {
   return http.createServer((request, response) => {
+    // A target such as "//" is no URL, and the constructor throwing here would end the process.
+    if (!URL.canParse(request.url, "http://127.0.0.1")) return response.writeHead(404).end("Not found");
     const url = new URL(request.url, "http://127.0.0.1");
     if (url.pathname === "/health") return response.end(JSON.stringify({ root, pid: process.pid }));
     if (!["/sum", "/shortest", "/longest", "/count", "/average", "/format"].includes(url.pathname)) return response.writeHead(404).end("Not found");
