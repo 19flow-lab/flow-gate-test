@@ -1,6 +1,6 @@
 import http from "node:http";
 import { formatDuration } from "./duration.js";
-import { averageDuration, countDurations, describeTotal, longestDuration, shortestDuration } from "./total.js";
+import { averageDuration, countDurations, describeTotal, longestDuration, medianDuration, shortestDuration } from "./total.js";
 
 /** `root` is the checkout the server runs from, so a caller can tell whose code answers. */
 export function createServer(root) {
@@ -9,7 +9,7 @@ export function createServer(root) {
     if (!URL.canParse(request.url, "http://127.0.0.1")) return response.writeHead(404).end("Not found");
     const url = new URL(request.url, "http://127.0.0.1");
     if (url.pathname === "/health") return response.end(JSON.stringify({ root, pid: process.pid }));
-    if (!["/sum", "/shortest", "/longest", "/count", "/average", "/format"].includes(url.pathname)) return response.writeHead(404).end("Not found");
+    if (!["/sum", "/shortest", "/longest", "/count", "/average", "/median", "/format"].includes(url.pathname)) return response.writeHead(404).end("Not found");
     try {
       if (url.pathname === "/sum") {
         return response.end(describeTotal(url.searchParams.getAll("d")));
@@ -22,6 +22,9 @@ export function createServer(root) {
       }
       if (url.pathname === "/average") {
         return response.end(`Average: ${formatDuration(averageDuration(url.searchParams.getAll("d")))}`);
+      }
+      if (url.pathname === "/median") {
+        return response.end(`Median: ${formatDuration(medianDuration(url.searchParams.getAll("d")))}`);
       }
       if (url.pathname === "/count") {
         return response.end(`Count: ${countDurations(url.searchParams.getAll("d"))}`);

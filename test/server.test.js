@@ -119,6 +119,24 @@ test("answers 400 for an average of text that is not a duration", async (t) => {
   assert.deepEqual(await get(base, "/average?d=x"), [400, 'Not a duration: "x"']);
 });
 
+test("answers the median of the durations, the average of the middle two for an even count", async (t) => {
+  const base = await start(t);
+  assert.deepEqual(await get(base, "/median?d=1h&d=10m&d=20m"), [200, "Median: 20m"]);
+  assert.deepEqual(await get(base, "/median?d=1h&d=10m&d=20m&d=30m"), [200, "Median: 25m"]);
+  assert.deepEqual(await get(base, "/median?d=1s&d=2s"), [200, "Median: 1s"]);
+});
+
+test("answers the median of no durations as zero", async (t) => {
+  const base = await start(t);
+  assert.deepEqual(await get(base, "/median"), [200, "Median: 0s"]);
+});
+
+test("answers 400 for a median of text that is not a duration", async (t) => {
+  const base = await start(t);
+  assert.deepEqual(await get(base, "/median?d=x"), [400, 'Not a duration: "x"']);
+  assert.deepEqual(await get(base, "/median?d=1h&d=x"), [400, 'Not a duration: "x"']);
+});
+
 test("answers 404 for a target that is not a URL, and keeps serving", { timeout: 5000 }, async (t) => {
   const base = await start(t);
   assert.deepEqual(await get(base, "//"), [404, "Not found"]);

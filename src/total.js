@@ -22,6 +22,15 @@ export function averageDuration(texts) {
   return Math.floor(sumDurations(texts) / texts.length);
 }
 
+/** Median seconds of a list of durations, rounded down, 0 for an empty one. Throws as sumDurations does. */
+export function medianDuration(texts) {
+  if (texts.length === 0) return 0;
+  const seconds = texts.map((text) => parseDuration(text)).sort((a, b) => a - b);
+  const middle = Math.floor(seconds.length / 2);
+  if (seconds.length % 2 === 1) return seconds[middle];
+  return Math.floor((seconds[middle - 1] + seconds[middle]) / 2);
+}
+
 /** How many durations a list holds. Throws as sumDurations does. */
 export function countDurations(texts) {
   texts.forEach((text) => parseDuration(text));

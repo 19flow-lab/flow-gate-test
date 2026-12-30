@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { averageDuration, countDurations, describeTotal, longestDuration, shortestDuration, sumDurations } from "../src/total.js";
+import { averageDuration, countDurations, describeTotal, longestDuration, medianDuration, shortestDuration, sumDurations } from "../src/total.js";
 
 test("adds up several, one and no durations in seconds", () => {
   assert.equal(sumDurations(["1h 30m", "45s"]), 5445);
@@ -64,4 +64,20 @@ test("averages the durations in seconds, rounded down, 0 for none", () => {
 
 test("averageDuration passes on the error for text that is not a duration", () => {
   assert.throws(() => averageDuration(["1h", "soon"]), { name: "TypeError", message: 'Not a duration: "soon"' });
+});
+
+test("finds the median in seconds, sorted as numbers", () => {
+  assert.equal(medianDuration(["1h", "10m", "20m"]), 1200);
+  assert.equal(medianDuration(["2s", "10s", "9s"]), 9);
+  assert.equal(medianDuration(["45s"]), 45);
+  assert.equal(medianDuration([]), 0);
+});
+
+test("takes the average of the two middle ones for an even count, rounded down", () => {
+  assert.equal(medianDuration(["1h", "10m", "20m", "30m"]), 1500);
+  assert.equal(medianDuration(["1s", "2s"]), 1);
+});
+
+test("medianDuration passes on the error for text that is not a duration", () => {
+  assert.throws(() => medianDuration(["1h", "soon"]), { name: "TypeError", message: 'Not a duration: "soon"' });
 });
