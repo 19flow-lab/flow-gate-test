@@ -41,3 +41,11 @@ test("rejects anything but whole seconds from zero up, quoting it", () => {
   rejects({}, "{}");
   rejects(5n, "5");
 });
+
+test("refuses more than 2^53 - 1 seconds, quoting the text", () => {
+  assert.equal(parseDuration("9007199254740991s"), 9007199254740991);
+  const huge = ["9007199254740992s", "9007199254740993s", "99999999999999999999h", `${"9".repeat(400)}s`, "9007199254740991s 1s"];
+  for (const text of huge) {
+    assert.throws(() => parseDuration(text), { name: "TypeError", message: `Duration too large: "${text}"` });
+  }
+});

@@ -65,3 +65,29 @@ test("averages the durations in seconds, rounded down, 0 for none", () => {
 test("averageDuration passes on the error for text that is not a duration", () => {
   assert.throws(() => averageDuration(["1h", "soon"]), { name: "TypeError", message: 'Not a duration: "soon"' });
 });
+
+test("refuses a sum over 2^53 - 1 seconds, quoting the durations", () => {
+  assert.equal(sumDurations(["9007199254740990s", "1s"]), 9007199254740991);
+  assert.throws(() => sumDurations(["9007199254740991s", "1s", "1s"]), {
+    name: "TypeError",
+    message: 'Sum too large: ["9007199254740991s","1s","1s"]',
+  });
+});
+
+test("names text that is not a duration before a sum that is too large", () => {
+  assert.throws(() => sumDurations(["9007199254740991s", "1s", "soon"]), { name: "TypeError", message: 'Not a duration: "soon"' });
+});
+
+test("averageDuration passes on the error for a sum that is too large", () => {
+  assert.throws(() => averageDuration(["9007199254740991s", "1s"]), {
+    name: "TypeError",
+    message: 'Sum too large: ["9007199254740991s","1s"]',
+  });
+});
+
+test("counts, and compares, durations whose sum would be too large", () => {
+  const texts = ["9007199254740991s", "9007199254740991s"];
+  assert.equal(countDurations(texts), 2);
+  assert.equal(longestDuration(texts), 9007199254740991);
+  assert.equal(shortestDuration(texts), 9007199254740991);
+});
