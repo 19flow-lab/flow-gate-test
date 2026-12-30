@@ -126,3 +126,25 @@ test("answers 404 for a target that is not a URL, and keeps serving", { timeout:
   assert.deepEqual(await get(base, "//:80"), [404, "Not found"]);
   assert.deepEqual(await get(base, "/sum?d=1h"), [200, "Total: 1h"]);
 });
+
+test("answers a sum at the largest accepted value", async (t) => {
+  const base = await start(t);
+  assert.deepEqual(await get(base, "/sum?d=9007199254740991s"), [200, "Total: 2501999792983h 36m 31s"]);
+});
+
+test("answers 400 for a duration that is too large, quoting it", async (t) => {
+  const base = await start(t);
+  assert.deepEqual(await get(base, "/sum?d=9007199254740993s"), [400, 'Duration too large: "9007199254740993s"']);
+  for (const d of ["99999999999999999999h", `${"9".repeat(400)}s`]) {
+    for (const path of ["/sum", "/average", "/longest", "/shortest", "/count"]) {
+      assert.deepEqual(await get(base, `${path}?d=${d}`), [400, `Duration too large: "${d}"`]);
+    }
+  }
+});
+
+test("answers 400 for a sum that is too large, quoting the durations", async (t) => {
+  const base = await start(t);
+  const refused = [400, 'Sum too large: ["9007199254740991s","1s","1s"]'];
+  assert.deepEqual(await get(base, "/sum?d=9007199254740991s&d=1s&d=1s"), refused);
+  assert.deepEqual(await get(base, "/average?d=9007199254740991s&d=1s&d=1s"), refused);
+});
